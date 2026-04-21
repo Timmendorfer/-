@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Code Trainer</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Orbitron:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.23.4/ace.js"></script>
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.24.1/full/pyodide.js"></script>
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-accent: #0f3460;
+            --success: #00d9a6;
+            --error: #ff6b6b;
+            --text: #e8e8e8;
+            --code-bg: #0d1117;
+            --warning: #ffc107;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .app-container {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            grid-template-rows: auto 1fr;
+            min-height: 100vh;
+            gap: 0;
+        }
+
+        header {
+            grid-column: 1 / -1;
+            background: linear-gradient(90deg, var(--bg-secondary), var(--bg-accent));
+            padding: 20px 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--bg-accent);
+        }
+
+        .logo {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--success), #00a8cc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            text-shadow: 0 0 30px rgba(0, 217, 166, 0.3);
+        }
+
+        .api-key-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .api-key-section input {
+            background: var(--code-bg);
+            border: 1px solid var(--bg-accent);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.85rem;
+            width: 200px;
+            transition: all 0.3s;
+        }
+
+        .api-key-section input:focus {
+            outline: none;
+            border-color: var(--success);
+            box-shadow: 0 0 10px rgba(0, 217, 166, 0.2);
+        }
+
+        .main-panel {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            gap: 20px;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .task-section {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--bg-accent);
+        }
+
+        .task-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .task-header h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.1rem;
+            color: var(--success);
+        }
+
+        .theme-select {
+            background: var(--code-bg);
+            border: 1px solid var(--bg-accent);
+            color: var(--text);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 250px;
+        }
+
+        .theme-select:focus {
+            outline: none;
+            border-color: var(--success);
+        }
+
+        .task-description {
+            background: var(--code-bg);
+            padding: 20px;
+            border-radius: 8px;
+            line-height: 1.8;
+            border-left: 3px solid var(--success);
+        }
+
+        .task-description h3 {
+            color: var(--success);
+            margin-bottom: 10px;
+            font-size: 1rem;
+        }
+
+        .expected-output {
+            margin-top: 15px;
+            padding: 12px;
+            background: rgba(0, 217, 166, 0.1);
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .expected-output strong {
+            color: var(--success);
+        }
+
+        .expected-output .hidden-answer {
+            background: var(--code-bg);
+            padding: 8px 12px;
+            margin-top: 10px;
+            border-radius: 4px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--success);
+            display: none;
+        }
+
+        .expected-output .hidden-answer.revealed {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .code-editor-section {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 15px;
+            border: 1px solid var(--bg-accent);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .editor-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .editor-header h3 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.95rem;
+            color: #00a8cc;
+        }
+
+        #editor {
+            height: 300px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--success), #00a8cc);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(0, 217, 166, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: var(--bg-accent);
+            color: var(--text);
+        }
+
+        .btn-secondary:hover {
+            background: #1a4a7a;
+        }
+
+        .controls .btn.check-btn {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(0, 217, 166, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(0, 217, 166, 0); }
+        }
+
+        .right-panel {
+            background: var(--bg-secondary);
+            border-left: 2px solid var(--bg-accent);
+            display: grid;
+            grid-template-rows: 1fr 1fr;
+            overflow-y: auto;
+        }
+
+        .terminal-section {
+            display: flex;
+            flex-direction: column;
+            border-bottom: 2px solid var(--bg-accent);
+        }
+
+        .terminal-header {
+            padding: 15px 20px;
+            background: var(--bg-accent);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .terminal-header h3 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            color: #ffc107;
+        }
+
+        .terminal-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--error);
+            transition: all 0.3s;
+        }
+
+        .status-dot.ready {
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+        }
+
+        .terminal-output {
+            flex: 1;
+            background: var(--code-bg);
+            padding: 15px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .terminal-output .success-result {
+            color: var(--success);
+            border-left: 3px solid var(--success);
+            padding-left: 10px;
+            margin: 10px 0;
+        }
+
+        .terminal-output .error-result {
+            color: var(--error);
+            border-left: 3px solid var(--error);
+            padding-left: 10px;
+            margin: 10px 0;
+        }
+
+        .chat-section {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            padding: 15px 20px;
+            background: var(--bg-accent);
+        }
+
+        .chat-header h3 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 0.9rem;
+            color: #a855f7;
+        }
+
+        .chat-messages {
+            flex: 1;
+            background: var(--code-bg);
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .chat-input-container {
+            padding: 15px;
+            background: var(--bg-accent);
+            display: flex;
+            gap: 10px;
+        }
+
+        .chat-input {
+            flex: 1;
+            background: var(--code-bg);
+            border: 1px solid var(--bg-secondary);
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-family: inherit;
+            font-size: 0.85rem;
+            resize: none;
+        }
+
+        .chat-input:focus {
+            outline: none;
+            border-color: #a855f7;
+        }
+
+        .chat-send-btn {
+            padding: 10px 15px;
+            background: linear-gradient(135deg, #a855f7, #7c3aed);
+            border: none;
+            border-radius: 6px;
+            color: white;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .chat-send-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(168, 85, 247, 0.4);
+        }
+
+        .message {
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            line-height: 1.5;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .message.user {
+            background: var(--bg-accent);
+            align-self: flex-end;
+            max-width: 85%;
+        }
+
+        .message.bot {
+            background: rgba(168, 85, 247, 0.15);
+            border-left: 3px solid #a855f7;
+            align-self: flex-start;
+            max-width: 95%;
+        }
+
+        .message.error {
+            background: rgba(255, 107, 107, 0.15);
+            border-left: 3px solid var(--error);
+        }
+
+        .feedback-message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-weight: 500;
+        }
+
+        .feedback-message.correct {
+            background: rgba(0, 217, 166, 0.15);
+            border-left: 3px solid var(--success);
+            color: var(--success);
+        }
+
+        .feedback-message.incorrect {
+            background: rgba(255, 107, 107, 0.15);
+            border-left: 3px solid var(--error);
+            color: var(--error);
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text);
+            font-size: 0.9rem;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--bg-accent);
+            border-top-color: var(--success);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 900px) {
+            .app-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr auto;
+            }
+
+            .right-panel {
+                border-left: none;
+                border-top: 2px solid var(--bg-accent);
+                grid-template-rows: 300px 300px;
+            }
+
+            header {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .api-key-section {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .api-key-section input {
+                width: 100%;
+                max-width: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header>
+            <div class="logo">⬡ Python Trainer</div>
+            <div class="api-key-section">
+                <input type="password" id="apiKey" placeholder="OpenRouter API Key">
+                <button class="btn btn-secondary" id="saveApiKey">Сохранить</button>
+            </div>
+        </header>
+
+        <main class="main-panel">
+            <section class="task-section">
+                <div class="task-header">
+                    <h2>📚 Задача</h2>
+                    <select class="theme-select" id="themeSelect">
+                        <option value="">Выберите тему...</option>
+                        <option value="variables">Переменные и типы данных</option>
+                        <option value="conditionals">Условные операторы (if/else)</option>
+                        <option value="loops">Циклы (for, while)</option>
+                        <option value="lists">Списки и словари</option>
+                        <option value="functions">Функции</option>
+                        <option value="strings">Строки</option>
+                        <option value="classes">Классы и ООП</option>
+                    </select>
+                </div>
+                <div class="task-description" id="taskDescription">
+                    <h3>Выберите тему для начала</h3>
+                    <p>Выберите тему из выпадающего списка выше, и бот сгенерирует для вас задачу.</p>
+                    <div class="expected-output" id="expectedOutput" style="display: none;">
+                        <strong>Ожидаемый вывод:</strong>
+                        <div class="hidden-answer" id="hiddenAnswer"></div>
+                        <button class="btn btn-secondary" id="revealAnswer" style="margin-top: 10px;">Показать ответ</button>
+                    </div>
+                </div>
+                <div id="feedbackContainer"></div>
+            </section>
+
+            <section class="code-editor-section">
+                <div class="editor-header">
+                    <h3>💻 Редактор кода</h3>
+                    <button class="btn btn-secondary" id="resetCode">Сбросить</button>
+                </div>
+                <div id="editor"></div>
+                <div class="controls">
+                    <button class="btn btn-primary check-btn" id="checkCode">▶ Проверить</button>
+                </div>
+            </section>
+        </main>
+
+        <aside class="right-panel">
+            <section class="terminal-section">
+                <div class="terminal-header">
+                    <h3>📟 Терминал</h3>
+                    <div class="terminal-status">
+                        <div class="status-dot" id="pythonStatus"></div>
+                        <span id="statusText">Загрузка Python...</span>
+                    </div>
+                </div>
+                <div class="terminal-output" id="terminalOutput">
+                    > Инициализация Python...
+                </div>
+            </section>
+
+            <section class="chat-section">
+                <div class="chat-header">
+                    <h3>💬 Чат с ИИ</h3>
+                </div>
+                <div class="chat-messages" id="chatMessages">
+                    <div class="message bot">Привет! Я помогу вам с любыми вопросами о Python. Задайте вопрос!</div>
+                </div>
+                <div class="chat-input-container">
+                    <textarea class="chat-input" id="chatInput" placeholder="Ваш вопрос..." rows="1"></textarea>
+                    <button class="chat-send-btn" id="chatSend">→</button>
+                </div>
+            </section>
+        </aside>
+    </div>
+
+    <script>
+        const tasks = {
+            variables: [
+                {
+                    title: "Переменные и типы",
+                    description: "Создайте три переменные: `name` с вашим именем (строка), `age` с вашим возрастом (число), и `is_student` со значением True. Затем выведите их в одну строку.",
+                    starter: "# Ваш код здесь\nname = \nage = \nis_student = \nprint()",
+                    expected: "Проверьте вывод"
+                },
+                {
+                    title: "Типы данных",
+                    description: "Дано число 42. Создайте переменную `num` со значением 42. Преобразуйте её в строку и выведите тип результата.",
+                    starter: "# Преобразуйте число в строку и выведите тип\nnum = 42\nresult = \nprint(type(result))",
+                    expected: "<class 'str'>"
+                },
+                {
+                    title: "Форматирование строк",
+                    description: "Создайте переменную `price` = 199.99. ��спользуя f-строк, выведите: 'Цена: 199.99 руб.'",
+                    starter: "# Используйте f-строк для форматирования\nprice = 199.99\nprint()",
+                    expected: "Цена: 199.99 руб."
+                }
+            ],
+            conditionals: [
+                {
+                    title: "Проверка чётности",
+                    description: "Напишите программу, которая определяет, чётное или нечётное число 17. Выведите 'Чётное' или 'Нечётное'.",
+                    starter: "# Определите чётность числа 17\nnum = 17\n# Ваш код здесь\n",
+                    expected: "Нечётное"
+                },
+                {
+                    title: "Максимум из трёх",
+                    description: "Даны три числа: 5, 12, 8. Найдите и выведите максимальное значение.",
+                    starter: "# Найдите максимум из трёх чисел\na, b, c = 5, 12, 8\n# Ваш код здесь\n",
+                    expected: "12"
+                },
+                {
+                    title: "Классификация возраста",
+                    description: "Дана переменная age = 25. Выведите 'Ребёнок' если age < 18, 'Взрослый' если 18 <= age < 65, 'Пенсионер' иначе.",
+                    starter: "# Классифицируйте возраст\nage = 25\n# Ваш код здесь\n",
+                    expected: "Взрослый"
+                }
+            ],
+            loops: [
+                {
+                    title: "Таблица умножения",
+                    description: "Выведите таблицу умножения для числа 5 (от 5*1 до 5*5). Каждое значение на новой строке.",
+                    starter: "# Выведите 5*1, 5*2, 5*3, 5*4, 5*5\nfor i in range(1, 6):\n    print()",
+                    expected: "5\n10\n15\n20\n25"
+                },
+                {
+                    title: "Сумма списка",
+                    description: "Дан список чисел [1, 2, 3, 4, 5]. Найдите и выведите их сумму.",
+                    starter: "# Найдите сумму списка\nnumbers = [1, 2, 3, 4, 5]\ntotal = 0\n# Ваш код здесь\nprint(total)",
+                    expected: "15"
+                },
+                {
+                    title: "Фильтрация списка",
+                    description: "Дан список [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]. Выведите только чётные числа через пробел.",
+                    starter: "# Выведите чётные числа\nnumbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\n# Ваш код здесь\n",
+                    expected: "2 4 6 8 10"
+                }
+            ],
+            lists: [
+                {
+                    title: "Работа со списками",
+                    description: "Дан список `fruits = ['яблоко', 'банан', 'апельсин']`. Добавьте 'виноград' в конец, удалите 'банан', и выведите итоговый список.",
+                    starter: "# Работа со списком\nfruits = ['яблоко', 'банан', 'апельсин']\n# Ваш код здесь\nprint(fruits)",
+                    expected: "['яблоко', 'апельсин', 'виноград']"
+                },
+                {
+                    title: "Словарь",
+                    description: "Создайте словарь `person` с ключами 'name': 'Анна', 'age': 30. Добавьте ключ 'city': 'Москва'. Выведите все значения через запятую.",
+                    starter: "# Работа со словарём\nperson = {'name': 'Анна', 'age': 30}\n# Ваш код здесь\nprint()",
+                    expected: "Анна, 30, Москва"
+                },
+                {
+                    title: "Среднее значение",
+                    description: "Дан словарь оценок: {'Мария': 85, 'Иван': 92, 'Пётр': 78}. Выведите среднюю оценку.",
+                    starter: "# Найдите среднее значение\ngrades = {'Мария': 85, 'Иван': 92, 'Пётр': 78}\n# Ваш код здесь\nprint()",
+                    expected: "85.0"
+                }
+            ],
+            functions: [
+                {
+                    title: "Факториал",
+                    description: "Напишите функцию `factorial(n)`, которая вычисляет факториал числа. Вызовите её для n=5 и выведите результат.",
+                    starter: "# Напишите функцию factorial\ndef factorial(n):\n    # Ваш код здесь\n    return\n\nresult = factorial(5)\nprint(result)",
+                    expected: "120"
+                },
+                {
+                    title: "Палиндром",
+                    description: "Напишите функцию `is_palindrome(s)`, которая проверяет, является ли строка палиндромом (игнорируя регистр). Проверьте 'Ава'.",
+                    starter: "# Проверьте палиндром\ndef is_palindrome(s):\n    s = s.lower()\n    # Ваш код здесь\n    return\n\nprint(is_palindrome('Ава'))",
+                    expected: "True"
+                },
+                {
+                    title: "Сортировка",
+                    description: "Напишите функцию `sort_list(lst)`, которая сортирует список по убыванию. Отсортируйте [3, 1, 4, 1, 5, 9, 2, 6].",
+                    starter: "# Отсортируйте список по убыванию\ndef sort_list(lst):\n    # Ваш код здесь\n    return\n\nnumbers = [3, 1, 4, 1, 5, 9, 2, 6]\nprint(sort_list(numbers))",
+                    expected: "[9, 6, 5, 4, 3, 2, 1, 1]"
+                }
+            ],
+            strings: [
+                {
+                    title: "Реверс строки",
+                    description: "Дана строка 'Hello, World!'. Выведите её в обратном порядке.",
+                    starter: "# Реверс строки\ns = 'Hello, World!'\n# Ваш код здесь\nprint()",
+                    expected: "!dlroW ,olleH"
+                },
+                {
+                    title: "Подсчёт гласных",
+                    description: "Дана строка 'Python'. Подсчитайте количество гласных букв (aeiouyAEIOUY).",
+                    starter: "# Подсчитайте гласные\ns = 'Python'\nvowels = 'aeiouyAEIOUY'\n# Ваш код здесь\nprint()",
+                    expected: "1"
+                },
+                {
+                    title: "Удаление дубликатов",
+                    description: "Дана с��ро��а 'Hello'. Удалите повторяющиеся символы, сохранив первый экземпляр каждого.",
+                    starter: "# Удалите дубликаты\ns = 'Hello'\n# Ваш код здесь\nprint()",
+                    expected: "Helo"
+                }
+            ],
+            classes: [
+                {
+                    title: "Класс BankAccount",
+                    description: "Создайте класс BankAccount с атрибутами name и balance. Добавьте метод deposit(sum). Создайте счёт 'Иван', пополните на 1000, выведите баланс.",
+                    starter: "# Класс BankAccount\nclass BankAccount:\n    def __init__(self, name, balance=0):\n        self.name = name\n        self.balance = balance\n    \n    def deposit(self, sum):\n        # Ваш код здесь\n        pass\n\naccount = BankAccount('Иван')\naccount.deposit(1000)\nprint(account.balance)",
+                    expected: "1000"
+                },
+                {
+                    title: "Класс Student",
+                    description: "Создайте класс Student с атрибутами name и grades (список). Добавьте метод average(), возвращающий средний балл. Создайте студента 'Анна' с оценками [5, 4, 5, 4]. Выведите средний балл.",
+                    starter: "# Класс Student\nclass Student:\n    def __init__(self, name, grades):\n        self.name = name\n        self.grades = grades\n    \n    def average(self):\n        # Ваш код здесь\n        return\n\nstudent = Student('Анна', [5, 4, 5, 4])\nprint(student.average())",
+                    expected: "4.5"
+                }
+            ]
+        };
+
+        let editor;
+        let pyodide;
+        let currentTask = null;
+
+        const terminal = document.getElementById('terminalOutput');
+        const statusDot = document.getElementById('pythonStatus');
+        const statusText = document.getElementById('statusText');
+        const feedbackContainer = document.getElementById('feedbackContainer');
+
+        async function initPyodide() {
+            try {
+                pyodide = await loadPyodide();
+                statusDot.classList.add('ready');
+                statusText.textContent = 'Python готов';
+                terminal.textContent = '> Python загружен и готов к работе!\n';
+            } catch (err) {
+                terminal.textContent = `> Ошибка загрузки Python: ${err.message}\n`;
+            }
+        }
+
+        function initEditor() {
+            editor = ace.edit('editor');
+            editor.setTheme('ace/theme/monokai');
+            editor.session.setMode('ace/mode/python');
+            editor.setFontSize(14);
+            editor.setShowPrintMargin(false);
+            editor.setOptions({
+                autoScrollCursorIntoViewport: true,
+                wrap: true
+            });
+        }
+
+        document.getElementById('themeSelect').addEventListener('change', function() {
+            const theme = this.value;
+            if (!theme) return;
+
+            const themeTasks = tasks[theme];
+            currentTask = themeTasks[Math.floor(Math.random() * themeTasks.length)];
+
+            document.querySelector('#taskDescription h3').textContent = currentTask.title;
+            document.querySelector('#taskDescription p').textContent = currentTask.description;
+            document.getElementById('expectedOutput').style.display = 'block';
+            document.getElementById('hiddenAnswer').textContent = currentTask.expected;
+
+            editor.setValue(currentTask.starter);
+            editor.clearSelection();
+
+            feedbackContainer.innerHTML = '';
+        });
+
+        document.getElementById('revealAnswer').addEventListener('click', function() {
+            document.getElementById('hiddenAnswer').classList.add('revealed');
+            this.style.display = 'none';
+        });
+
+        document.getElementById('resetCode').addEventListener('click', function() {
+            if (currentTask) {
+                editor.setValue(currentTask.starter);
+                editor.clearSelection();
+            }
+        });
+
+        document.getElementById('checkCode').addEventListener('click', async function() {
+            const code = editor.getValue();
+
+            if (!pyodide) {
+                terminal.textContent = '> Python ещё не загружен!\n';
+                return;
+            }
+
+            terminal.textContent = '> Выполнение кода...\n';
+            feedbackContainer.innerHTML = '';
+
+            try {
+                pyodide.runPython(`
+import sys
+from io import StringIO
+sys.stdout = StringIO()
+`);
+                await pyodide.runPythonAsync(code);
+
+                const output = pyodide.runPython('sys.stdout.getvalue()');
+                const cleanOutput = output.trim();
+
+                terminal.innerHTML = `> Выполнение кода...\n\n${cleanOutput}\n`;
+
+                if (cleanOutput && currentTask) {
+                    const expectedClean = currentTask.expected.trim().toLowerCase();
+                    const outputClean = cleanOutput.toLowerCase();
+
+                    const feedback = document.createElement('div');
+                    feedback.className = 'feedback-message';
+
+                    if (outputClean.includes(expectedClean) || expectedClean.includes(outputClean) && outputClean.length > 0) {
+                        feedback.classList.add('correct');
+                        feedback.textContent = '✓ Верно! Переходим к следующей задаче...';
+                        terminal.innerHTML += '\n\n<span class="success-result">✓ Верно!</span>';
+
+                        setTimeout(() => {
+                            document.getElementById('themeSelect').dispatchEvent(new Event('change'));
+                        }, 2000);
+                    } else {
+                        feedback.classList.add('incorrect');
+                        feedback.textContent = '✗ Неверно. Попробуйте ещё раз!';
+                        terminal.innerHTML += '\n\n<span class="error-result">✗ Неверно! Ожидалось: ' + currentTask.expected + '</span>';
+                    }
+                    feedbackContainer.appendChild(feedback);
+                }
+            } catch (err) {
+                terminal.innerHTML += `\n<span class="error-result">Ошибка: ${err.message}</span>`;
+            }
+        });
+
+        document.getElementById('saveApiKey').addEventListener('click', function() {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            if (apiKey) {
+                localStorage.setItem('openai_api_key', apiKey);
+                alert('API ключ OpenRouter сохранён!');
+            }
+        });
+
+        document.getElementById('chatSend').addEventListener('click', sendChatMessage);
+        document.getElementById('chatInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendChatMessage();
+            }
+        });
+
+        async function sendChatMessage() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+
+            const messagesContainer = document.getElementById('chatMessages');
+
+            const userMsg = document.createElement('div');
+            userMsg.className = 'message user';
+            userMsg.textContent = message;
+            messagesContainer.appendChild(userMsg);
+
+            input.value = '';
+
+            const loadingMsg = document.createElement('div');
+            loadingMsg.className = 'message bot';
+            loadingMsg.innerHTML = '<div class="loading"><div class="spinner"></div>ИИ думает...</div>';
+            messagesContainer.appendChild(loadingMsg);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            const apiKey = localStorage.getItem('openai_api_key');
+
+            try {
+                let response;
+                if (apiKey) {
+                    const response_ai = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${apiKey}`,
+                            'HTTP-Referer': window.location.href,
+                            'X-Title': 'Python Trainer'
+                        },
+                        body: JSON.stringify({
+                            model: 'meta-llama/llama-3.2-1b-instruct:free',
+                            messages: [
+                                { role: 'system', content: 'Ты - помощник по изучению Python. Отвечай кратко и по делу на русском языке.' },
+                                { role: 'user', content: message }
+                            ],
+                            max_tokens: 500
+                        })
+                    });
+
+                    const data = await response_ai.json();
+                    response = data.choices?.[0]?.message?.content || data.error?.message || 'Извините, не удалось получить ответ.';
+                } else {
+                    response = 'Для использования ИИ нужен API ключ OpenRouter. Введите его в поле сверху.';
+                }
+
+                loadingMsg.remove();
+                const botMsg = document.createElement('div');
+                botMsg.className = 'message bot';
+                botMsg.textContent = response;
+                messagesContainer.appendChild(botMsg);
+            } catch (err) {
+                loadingMsg.remove();
+                const errorMsg = document.createElement('div');
+                errorMsg.className = 'message bot error';
+                errorMsg.textContent = 'Ошибка: ' + err.message;
+                messagesContainer.appendChild(errorMsg);
+            }
+
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        window.addEventListener('load', function() {
+            initEditor();
+            initPyodide();
+
+            const savedApiKey = localStorage.getItem('openai_api_key');
+            if (savedApiKey) {
+                document.getElementById('apiKey').value = savedApiKey;
+            } else {
+                document.getElementById('apiKey').value = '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';
+                localStorage.setItem('openai_api_key', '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');
+            }
+        });
+    </script>
+</body>
+</html>
